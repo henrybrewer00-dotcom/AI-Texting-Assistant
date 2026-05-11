@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Prism</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --bg: #111116; --surface: #18181f; --surface2: #1f1f28; --surface3: #262630;
+      --border: #2a2a35; --border2: #353542;
+      --text: #e8e8ed; --text2: #8b8b9e; --text3: #55556a;
+      --accent: #00d4aa; --accent-dim: rgba(0,212,170,0.1); --accent-border: rgba(0,212,170,0.2);
+      --blue: #3b82f6; --blue-dim: rgba(59,130,246,0.1);
+      --red: #f43f5e; --red-dim: rgba(244,63,94,0.08);
+      --amber: #f59e0b; --amber-dim: rgba(245,158,11,0.1);
+      --mono: 'JetBrains Mono',monospace; --sans: 'Inter',-apple-system,system-ui,sans-serif;
+      --radius: 10px;
+    }
+    body { font-family: var(--sans); background: var(--bg); color: var(--text); height: 100vh; overflow: hidden; }
+
+    /* ---- APP SHELL ---- */
+    .app { display: grid; grid-template-columns: 56px 1fr; height: 100vh; }
+
+    /* ---- NAV ---- */
+    .nav {
+      background: #0e0e13; border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; align-items: center;
+      padding: 16px 0; gap: 2px;
+    }
+    .nav-logo {
+      width: 32px; height: 32px; border-radius: 8px;
+      background: linear-gradient(135deg, #00d4aa, #00b894);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 14px; color: #0a0a0f;
+      margin-bottom: 20px;
+    }
+    .nav-btn {
+      width: 36px; height: 36px; border-radius: 8px; border: none;
+      background: transparent; color: var(--text3); cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.12s; position: relative;
+    }
+    .nav-btn:hover { background: var(--surface); color: var(--text2); }
+    .nav-btn.active { background: var(--accent-dim); color: var(--accent); }
+    .nav-btn svg { width: 18px; height: 18px; }
+    .nav-spacer { flex: 1; }
+    .nav-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
+      margin-bottom: 12px; animation: breathe 3s ease-in-out infinite;
+    }
+    @keyframes breathe { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+    /* ---- PAGE CONTAINER ---- */
+    .page { display: none; height: 100vh; overflow: hidden; }
+    .page.active { display: flex; }
+
+    /* ---- PAGE: MESSAGES ---- */
+    .msg-page { flex-direction: column; }
+    .msg-page .top-bar {
+      padding: 14px 24px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--surface);
+    }
+    .top-bar h2 { font-size: 15px; font-weight: 600; }
+    .top-bar-stats {
+      display: flex; gap: 16px; font-family: var(--mono); font-size: 11px; color: var(--text3);
+    }
+    .top-bar-stats span b { color: var(--text2); font-weight: 600; }
+    .msg-grid { display: grid; grid-template-columns: 1fr 280px; flex: 1; overflow: hidden; }
+    .msg-feed { overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 2px; }
+    .msg-sidebar { border-left: 1px solid var(--border); overflow-y: auto; background: var(--surface); }
+    .sidebar-section { padding: 12px 14px; }
+    .sidebar-title {
+      font-size: 10px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 1.2px; color: var(--text3); margin-bottom: 8px;
+    }
+    .rem-item {
+      display: flex; align-items: flex-start; gap: 8px;
+      padding: 7px 8px; border-radius: 6px; margin-bottom: 2px; transition: background 0.1s;
+    }
+    .rem-item:hover { background: var(--surface2); }
+    .rem-item:hover .rem-x { opacity: 1; }
+    .rem-dot { width: 5px; height: 5px; border-radius: 50%; margin-top: 5px; flex-shrink: 0; }
+    .rem-dot.recurring { background: var(--accent); }
+    .rem-dot.once { background: var(--blue); }
+    .rem-msg-text { font-size: 12px; color: var(--text); line-height: 1.3; }
+    .rem-when { font-family: var(--mono); font-size: 10px; color: var(--text3); margin-top: 2px; }
+    .rem-x {
+      opacity: 0; margin-left: auto; background: none; border: none;
+      color: var(--text3); cursor: pointer; font-size: 13px;
+      padding: 1px 5px; border-radius: 4px; transition: all 0.1s; flex-shrink: 0;
+    }
+    .rem-x:hover { color: var(--red); background: var(--red-dim); }
+
+    /* Message rows */
+    .msg-row { display: flex; gap: 10px; padding: 5px 8px; align-items: flex-start; border-radius: 6px; }
+    .msg-row:hover { background: rgba(255,255,255,0.015); }
+    .msg-av {
+      width: 24px; height: 24px; border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 10px; flex-shrink: 0; margin-top: 1px;
+    }
+    .msg-av.in { background: var(--blue-dim); color: var(--blue); }
+    .msg-av.out { background: var(--accent-dim); color: var(--accent); }
+    .msg-inner { flex: 1; min-width: 0; }
+    .msg-head { display: flex; align-items: baseline; gap: 6px; margin-bottom: 1px; }
+    .msg-who { font-size: 12px; font-weight: 600; color: var(--text2); }
+    .msg-ts { font-family: var(--mono); font-size: 10px; color: var(--text3); }
+    .msg-tag { font-family: var(--mono); font-size: 9px; padding: 1px 4px; border-radius: 3px; background: var(--surface2); color: var(--text3); }
+    .msg-body { font-size: 13px; color: var(--text); line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+
+    /* ---- PAGE: CONTACTS ---- */
+    .contacts-page { flex-direction: column; }
+    .contacts-page .top-bar { background: var(--surface); }
+    .contacts-body { flex: 1; overflow-y: auto; padding: 20px 24px; }
+    .add-form {
+      display: flex; gap: 8px; flex-wrap: wrap; padding: 16px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); margin-bottom: 20px;
+    }
+    .add-form input, .add-form textarea {
+      background: var(--surface2); border: 1px solid var(--border); border-radius: 6px;
+      padding: 8px 12px; color: var(--text); font-family: var(--sans); font-size: 13px;
+      outline: none; transition: border 0.15s;
+    }
+    .add-form input:focus, .add-form textarea:focus { border-color: var(--accent); }
+    .add-form input::placeholder, .add-form textarea::placeholder { color: var(--text3); }
+    .add-form .f-phone { width: 180px; }
+    .add-form .f-name { width: 140px; }
+    .add-form .f-limit { width: 80px; }
+    .add-form .f-limitmsg { flex: 1; min-width: 200px; font-size: 12px; resize: none; height: 36px; }
+    .btn {
+      padding: 8px 16px; border-radius: 6px; border: none;
+      font-family: var(--sans); font-size: 13px; font-weight: 500;
+      cursor: pointer; transition: all 0.12s;
+    }
+    .btn-accent { background: var(--accent); color: #0a0a0f; }
+    .btn-accent:hover { filter: brightness(1.1); }
+    .btn-danger { background: var(--red-dim); color: var(--red); border: 1px solid rgba(244,63,94,0.15); }
+    .btn-danger:hover { background: rgba(244,63,94,0.15); }
+    .btn-ghost { background: var(--surface2); color: var(--text2); border: 1px solid var(--border); }
+    .btn-ghost:hover { border-color: var(--border2); color: var(--text); }
+
+    .contact-grid { display: flex; flex-direction: column; gap: 6px; }
+    .contact-card {
+      display: grid; grid-template-columns: 1fr auto;
+      align-items: center; gap: 12px;
+      padding: 14px 16px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      transition: border-color 0.12s;
+    }
+    .contact-card:hover { border-color: var(--border2); }
+    .contact-card.blocked { opacity: 0.5; }
+    .cc-info { display: flex; flex-direction: column; gap: 2px; }
+    .cc-name { font-size: 14px; font-weight: 600; }
+    .cc-phone { font-family: var(--mono); font-size: 12px; color: var(--text2); }
+    .cc-meta { display: flex; gap: 10px; font-size: 11px; color: var(--text3); margin-top: 2px; }
+    .cc-meta .limit-tag { color: var(--amber); }
+    .cc-meta .blocked-tag { color: var(--red); }
+    .cc-actions { display: flex; gap: 6px; }
+
+    /* ---- PAGE: MEMORY ---- */
+    .memory-page { flex-direction: column; }
+    .memory-body { flex: 1; overflow-y: auto; padding: 20px 24px; }
+    .mem-contact-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 20px; }
+    .mem-contact-btn {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      cursor: pointer; transition: all 0.12s; color: var(--text); font-family: var(--sans);
+    }
+    .mem-contact-btn:hover { border-color: var(--accent-border); }
+    .mem-contact-btn.active { border-color: var(--accent); background: var(--accent-dim); }
+    .mem-contact-btn .mcb-phone { font-family: var(--mono); font-size: 13px; }
+    .mem-contact-btn .mcb-stats { font-size: 11px; color: var(--text3); }
+
+    .mem-viewer {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden;
+    }
+    .mem-viewer-header {
+      padding: 12px 16px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .mem-viewer-header h3 { font-size: 13px; font-weight: 600; }
+    .mem-section-title {
+      padding: 10px 16px 4px; font-size: 10px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 1.2px; color: var(--text3);
+    }
+    .mem-content {
+      padding: 8px 16px 16px; font-size: 13px; line-height: 1.6;
+      color: var(--text2); white-space: pre-wrap; font-family: var(--mono);
+      max-height: 300px; overflow-y: auto;
+    }
+    .mem-recent { padding: 4px 12px 12px; }
+    .mem-msg {
+      padding: 6px 10px; margin-bottom: 2px; border-radius: 6px;
+      font-size: 12px; line-height: 1.4;
+    }
+    .mem-msg.user { background: var(--blue-dim); color: var(--blue); }
+    .mem-msg.assistant { background: var(--accent-dim); color: var(--accent); }
+    .mem-msg-role { font-weight: 600; font-size: 10px; text-transform: uppercase; margin-bottom: 1px; }
+
+    /* ---- EMPTY STATES ---- */
+    .empty { padding: 32px 16px; text-align: center; color: var(--text3); font-size: 12px; line-height: 1.5; }
+
+    /* ---- SCROLLBAR ---- */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* ---- MODAL ---- */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+      z-index: 100; align-items: center; justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 24px; width: 380px; max-width: 90vw;
+    }
+    .modal h3 { font-size: 15px; margin-bottom: 16px; }
+    .modal label { display: block; font-size: 12px; color: var(--text2); margin-bottom: 4px; margin-top: 12px; }
+    .modal input, .modal textarea {
+      width: 100%; background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 6px; padding: 8px 12px; color: var(--text);
+      font-family: var(--sans); font-size: 13px; outline: none;
+    }
+    .modal textarea { resize: none; height: 60px; }
+    .modal input:focus, .modal textarea:focus { border-color: var(--accent); }
+    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+
+    /* Add button */
+    .btn-add {
+      width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--surface2); color: var(--accent); cursor: pointer;
+      font-size: 16px; display: flex; align-items: center; justify-content: center;
+      transition: all 0.12s; line-height: 1;
+    }
+    .btn-add:hover { background: var(--accent-dim); border-color: var(--accent-border); }
+
+    /* Reminder modal extras */
+    .modal select {
+      width: 100%; background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 6px; padding: 8px 12px; color: var(--text);
+      font-family: var(--sans); font-size: 13px; outline: none;
+    }
+    .modal select:focus { border-color: var(--accent); }
+    .toggle-row {
+      display: flex; align-items: center; gap: 10px; margin-top: 14px;
+      padding: 10px 12px; background: var(--surface2); border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+    .toggle-row label { margin: 0; font-size: 12px; color: var(--text2); flex: 1; }
+    .toggle {
+      position: relative; width: 36px; height: 20px; cursor: pointer;
+    }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .toggle .slider {
+      position: absolute; inset: 0; background: var(--surface3); border-radius: 10px;
+      transition: 0.2s;
+    }
+    .toggle .slider:before {
+      content: ''; position: absolute; height: 14px; width: 14px;
+      left: 3px; bottom: 3px; background: var(--text3);
+      border-radius: 50%; transition: 0.2s;
+    }
+    .toggle input:checked + .slider { background: var(--accent-dim); }
+    .toggle input:checked + .slider:before { transform: translateX(16px); background: var(--accent); }
+    .rem-prompt-tag {
+      font-family: var(--mono); font-size: 9px; padding: 1px 4px;
+      border-radius: 3px; background: var(--amber-dim); color: var(--amber);
+      margin-left: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <nav class="nav">
+      <div class="nav-logo">P</div>
+      <button class="nav-btn active" data-page="messages" title="Messages">
+        <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+      </button>
+      <button class="nav-btn" data-page="contacts" title="Contacts">
+        <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
+      </button>
+      <button class="nav-btn" data-page="memory" title="Memory">
+        <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M12 2a9 9 0 019 9c0 3.9-3.4 7.6-6.2 10.2a4.2 4.2 0 01-5.6 0C6.4 18.6 3 14.9 3 11a9 9 0 019-9z"/><circle cx="12" cy="11" r="3"/></svg>
+      </button>
+      <button class="nav-btn" data-page="modes" title="Modes & Skills">
+        <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+      </button>
+      <button class="nav-btn" data-page="podcasts" title="Podcasts">
+        <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M3 18v-6a9 9 0 0118 0v6"/><path d="M21 19a2 2 0 01-2 2h-1v-6h3v4zM3 19a2 2 0 002 2h1v-6H3v4z"/></svg>
+      </button>
+      <button class="nav-btn" data-page="calendar" title="Calendar">
+        <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      </button>
+      <button class="nav-btn" data-page="spotify" title="Spotify">
+        <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 14.5s2-1 4-1 4 1 4 1M7.5 11s2.5-1.5 4.5-1.5 4.5 1.5 4.5 1.5M7 7.5s3-2 5-2 5.5 2 5.5 2"/></svg>
+      </button>
+      <button class="nav-btn" data-page="goals" title="Goals">
+        <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+      </button>
+      <button class="nav-btn" data-page="connections" title="Connections">
+        <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>
+      </button>
+      <div class="nav-spacer"></div>
+      <div class="nav-dot" id="status-dot"></div>
+    </nav>
+
+    <!-- ======== MESSAGES PAGE ======== -->
+    <div class="page msg-page active" id="page-messages">
+      <div class="top-bar">
+        <h2>Messages</h2>
+        <div class="top-bar-stats">
+          <span>uptime <b id="s-up">--</b></span>
+          <span>msgs <b id="s-msg">--</b></span>
+          <span>contacts <b id="s-con">--</b></span>
+        </div>
+      </div>
+      <div class="msg-grid">
+        <div class="msg-feed" id="msg-list"><div class="empty">Waiting for messages...</div></div>
+        <div class="msg-sidebar">
+          <div class="sidebar-section">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+              <div class="sidebar-title" style="margin:0">Reminders</div>
+              <button class="btn-add" onclick="openRemModal()" title="Create reminder">+</button>
+            </div>
+            <div id="rem-list"><div class="empty">None</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======== CONTACTS PAGE ======== -->
+    <div class="page contacts-page" id="page-contacts">
+      <div class="top-bar"><h2>Contacts</h2></div>
+      <div class="contacts-body">
+        <div style="padding:12px 14px;background:var(--amber-dim);border:1px solid rgba(245,158,11,0.2);border-radius:8px;margin-bottom:14px;font-size:12px;color:var(--amber);line-height:1.5">
+          <b>Important:</b> Sendblue free tier drops messages from unknown numbers. Add someone here BEFORE they text Prism — this registers them with Sendblue too. Max 10 total contacts on the free plan.
+        </div>
+        <div class="add-form" id="add-form">
+          <input class="f-phone" id="f-phone" placeholder="+1 (555) 123-4567" />
+          <input class="f-name" id="f-name" placeholder="Name" />
+          <input class="f-limit" id="f-limit" type="number" min="0" placeholder="Limit" title="Daily message limit (0 = unlimited)" />
+          <textarea class="f-limitmsg" id="f-limitmsg" placeholder="Custom limit message (optional)"></textarea>
+          <button class="btn btn-accent" onclick="addContact()">Add Contact</button>
+        </div>
+        <div class="contact-grid" id="contact-list"></div>
+      </div>
+    </div>
+
+    <!-- ======== MEMORY PAGE ======== -->
+    <div class="page memory-page" id="page-memory">
+      <div class="top-bar"><h2>Memory</h2></div>
+      <div class="memory-body">
+        <!-- Global facts (about owner) -->
+        <div style="margin-bottom:24px;padding:16px;background:var(--surface);border:1px solid var(--accent-border);border-radius:10px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+            <div>
+              <div style="font-size:13px;font-weight:600;color:var(--accent)">About You (private)</div>
+              <div style="font-size:11px;color:var(--text3);margin-top:2px">Facts Prism knows about you. Never shared with other contacts. Prism saves these automatically, or edit below.</div>
+            </div>
+            <button class="btn btn-accent" onclick="saveFacts()" id="facts-save-btn">Save</button>
+          </div>
+          <textarea id="facts-textarea" style="width:100%;min-height:140px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:10px 12px;color:var(--text);font-family:var(--mono);font-size:12px;outline:none;resize:vertical" placeholder="- I live in zip 94549&#10;- My birthday is March 12&#10;- I prefer short replies"></textarea>
+        </div>
+
+        <div style="font-size:13px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:1.2px;margin-bottom:10px">Per-contact memory</div>
+        <div class="mem-contact-list" id="mem-contacts"></div>
+        <div id="mem-viewer"></div>
+      </div>
+    </div>
+
+    <!-- ======== MODES & SKILLS PAGE ======== -->
+    <div class="page memory-page" id="page-modes">
+      <div class="top-bar"><h2>Modes & Skills</h2></div>
+      <div class="memory-body">
+        <div style="font-size:13px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:1.2px;margin-bottom:10px">Personality Mode</div>
+        <div id="modes-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-bottom:32px"></div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+          <div style="font-size:13px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:1.2px">Custom Skills</div>
+          <button class="btn btn-accent" onclick="openSkillModal()">+ New Skill</button>
+        </div>
+        <div id="skills-list" style="display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+    </div>
+
+    <!-- ======== PODCASTS PAGE ======== -->
+    <div class="page memory-page" id="page-podcasts">
+      <div class="top-bar">
+        <h2>Podcasts</h2>
+        <input id="pod-search" placeholder="search podcasts..." style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:6px 10px;color:var(--text);font-size:12px;width:200px"/>
+      </div>
+      <div class="memory-body">
+        <div id="pod-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px"></div>
+      </div>
+    </div>
+
+    <!-- ======== CALENDAR PAGE ======== -->
+    <div class="page memory-page" id="page-calendar">
+      <div class="top-bar">
+        <h2>Calendar</h2>
+        <button class="btn btn-accent" onclick="openEventModal()">+ Add Event</button>
+      </div>
+      <div class="memory-body">
+        <div id="cal-list" style="display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+    </div>
+
+    <!-- ======== SPOTIFY PAGE ======== -->
+    <div class="page memory-page" id="page-spotify">
+      <div class="top-bar"><h2>Spotify</h2></div>
+      <div class="memory-body">
+        <div id="sp-now" style="margin-bottom:24px;padding:16px;background:var(--surface);border:1px solid var(--accent-border);border-radius:10px">
+          <div style="font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:1.2px;margin-bottom:8px">Now Playing</div>
+          <div id="sp-now-content" style="font-size:14px;color:var(--text2)">Loading...</div>
+          <div style="display:flex;gap:8px;margin-top:14px">
+            <button class="btn btn-ghost" onclick="spControl('prev')">⏮</button>
+            <button class="btn btn-ghost" onclick="spControl('pause')">⏸</button>
+            <button class="btn btn-ghost" onclick="spControl('play')">▶</button>
+            <button class="btn btn-ghost" onclick="spControl('next')">⏭</button>
+            <button class="btn btn-ghost" onclick="loadSpotify()" style="margin-left:auto">↻ refresh</button>
+          </div>
+        </div>
+
+        <div style="font-size:13px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:1.2px;margin-bottom:10px">Top Tracks (last 6 months)</div>
+        <div id="sp-top-tracks" style="display:flex;flex-direction:column;gap:4px;margin-bottom:24px"></div>
+
+        <div style="font-size:13px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:1.2px;margin-bottom:10px">Top Artists</div>
+        <div id="sp-top-artists" style="display:flex;flex-direction:column;gap:4px;margin-bottom:24px"></div>
+
+        <div style="font-size:13px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:1.2px;margin-bottom:10px">Recently Played</div>
+        <div id="sp-recent" style="display:flex;flex-direction:column;gap:4px"></div>
+      </div>
+    </div>
+
+    <!-- ======== CONNECTIONS PAGE ======== -->
+    <div class="page memory-page" id="page-connections">
+      <div class="top-bar">
+        <h2>Connections</h2>
+        <button class="btn btn-ghost" onclick="loadConnections()">↻ Refresh</button>
+      </div>
+      <div class="memory-body">
+        <div id="conn-list" style="display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+    </div>
+
+    <!-- ======== GOALS PAGE ======== -->
+    <div class="page memory-page" id="page-goals">
+      <div class="top-bar">
+        <h2>Goals</h2>
+        <button class="btn btn-accent" onclick="openGoalModal()">+ New Goal</button>
+      </div>
+      <div class="memory-body">
+        <div id="goals-list" style="display:flex;flex-direction:column;gap:10px"></div>
+        <div style="margin-top:24px;font-size:11px;color:var(--text3);line-height:1.6">
+          Prism nudges you about active goals — every 3 days far out, every 2 in final week, daily in final 3 days.
+          Quiet hours 10pm-9am PT. Tell Prism in chat: "I shipped X" or "I'm dropping X" to mark complete/abandoned.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GOAL CREATE MODAL -->
+  <div class="modal-overlay" id="goal-modal">
+    <div class="modal">
+      <h3>New Goal</h3>
+      <label>Name</label>
+      <input id="g-name" placeholder="Ship Prism v2" />
+      <label>Description (optional)</label>
+      <textarea id="g-desc" rows="2" style="height:50px" placeholder="What does done look like?"></textarea>
+      <label>Deadline (optional)</label>
+      <input id="g-deadline" type="datetime-local" />
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="closeGoalModal()">Cancel</button>
+        <button class="btn btn-accent" onclick="createGoalForm()">Create</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SKILL CREATE MODAL -->
+  <div class="modal-overlay" id="skill-modal">
+    <div class="modal">
+      <h3>New Skill</h3>
+      <label>Name (lowercase, hyphens)</label>
+      <input id="sk-name" placeholder="reply-in-haiku" />
+      <label>Instructions</label>
+      <textarea id="sk-instr" rows="6" style="height:120px" placeholder="You should always..."></textarea>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="closeSkillModal()">Cancel</button>
+        <button class="btn btn-accent" onclick="createSkillForm()">Create & Activate</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EVENT CREATE MODAL -->
+  <div class="modal-overlay" id="event-modal">
+    <div class="modal">
+      <h3>New Event</h3>
+      <label>Title</label>
+      <input id="ev-title" placeholder="Dentist appointment" />
+      <label>Start (local datetime)</label>
+      <input id="ev-start" type="datetime-local" />
+      <label>Location (optional)</label>
+      <input id="ev-loc" placeholder="123 Main St" />
+      <label>Notify minutes before</label>
+      <input id="ev-notify" type="number" value="15" />
+      <label>Notes (optional)</label>
+      <textarea id="ev-notes" rows="3" style="height:60px"></textarea>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="closeEventModal()">Cancel</button>
+        <button class="btn btn-accent" onclick="createEventForm()">Add</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EDIT CONTACT MODAL -->
+  <div class="modal-overlay" id="edit-modal">
+    <div class="modal">
+      <h3>Edit Contact</h3>
+      <input type="hidden" id="ed-phone" />
+      <label>Name</label>
+      <input id="ed-name" />
+      <label>Daily message limit (0 = unlimited)</label>
+      <input id="ed-limit" type="number" min="0" />
+      <label>Custom limit message</label>
+      <textarea id="ed-limitmsg" placeholder="You've hit your limit! Try again tomorrow."></textarea>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-accent" onclick="saveEdit()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CREATE REMINDER MODAL -->
+  <div class="modal-overlay" id="rem-modal">
+    <div class="modal">
+      <h3>Create Reminder</h3>
+      <label>Send to (phone number)</label>
+      <input id="rm-phone" placeholder="+19255551234" />
+      <label>Label (what this reminder is for)</label>
+      <input id="rm-label" placeholder="Morning brief" />
+      <label>Schedule</label>
+      <select id="rm-schedule">
+        <option value="0 8 * * *">Every morning (8am)</option>
+        <option value="0 9 * * *">Every day (9am)</option>
+        <option value="0 9 * * 1-5">Weekdays (9am)</option>
+        <option value="0 21 * * *">Every evening (9pm)</option>
+        <option value="0 * * * *">Every hour</option>
+        <option value="0 12 * * 1">Every Monday (12pm)</option>
+        <option value="custom">Custom cron...</option>
+        <option value="once">One-time (minutes from now)</option>
+      </select>
+      <div id="rm-custom-wrap" style="display:none;margin-top:8px;">
+        <input id="rm-custom-cron" placeholder="0 8 * * * (min hour dom mon dow)" />
+      </div>
+      <div id="rm-once-wrap" style="display:none;margin-top:8px;">
+        <input id="rm-delay" type="number" min="1" placeholder="Minutes from now" />
+      </div>
+      <div class="toggle-row">
+        <label>AI-powered (runs Claude to generate the message)</label>
+        <label class="toggle"><input type="checkbox" id="rm-ai" onchange="toggleAI()"><span class="slider"></span></label>
+      </div>
+      <div id="rm-prompt-wrap" style="display:none;">
+        <label>Prompt (describe what you want Prism to do)</label>
+        <textarea id="rm-prompt" style="height:80px" placeholder="Search the web for today's top 5 news headlines and summarize each in one sentence. Include the weather in San Francisco."></textarea>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="closeRemModal()">Cancel</button>
+        <button class="btn btn-accent" onclick="createReminder()">Create</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ---- NAV ---- */
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('page-' + btn.dataset.page).classList.add('active');
+        if (btn.dataset.page === 'contacts') fetchContacts();
+        if (btn.dataset.page === 'memory') { fetchMemoryList(); fetchFacts(); }
+        if (btn.dataset.page === 'modes') { loadModes(); loadSkills(); }
+        if (btn.dataset.page === 'podcasts') loadPodcasts();
+        if (btn.dataset.page === 'calendar') loadCalendar();
+        if (btn.dataset.page === 'spotify') loadSpotify();
+        if (btn.dataset.page === 'goals') loadGoals();
+        if (btn.dataset.page === 'connections') loadConnections();
+      });
+    });
+
+    /* ---- HELPERS ---- */
+    function esc(s) { const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+    function fTime(iso) {
+      if(!iso) return '';
+      const d=new Date(iso), now=new Date();
+      const t=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+      return d.toDateString()===now.toDateString() ? t : d.toLocaleDateString([],{month:'short',day:'numeric'})+' '+t;
+    }
+    function fUp(s) {
+      if(s>86400) return Math.floor(s/86400)+'d '+Math.floor((s%86400)/3600)+'h';
+      if(s>3600) return Math.floor(s/3600)+'h '+Math.floor((s%3600)/60)+'m';
+      return Math.floor(s/60)+'m';
+    }
+    function fCron(c) {
+      const p=c.split(' '), min=+p[0], hr=+p[1], dow=p[4];
+      const h12=hr%12||12, ap=hr>=12?'pm':'am';
+      const ts=h12+(min?':'+String(min).padStart(2,'0'):'')+ap;
+      const dn=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+      if(dow==='*') return 'daily '+ts;
+      if(dow==='1-5') return 'weekdays '+ts;
+      if(/^\d$/.test(dow)) return dn[+dow]+'s '+ts;
+      if(p[1].includes('/')) return 'every '+p[1].split('/')[1]+'h';
+      return c;
+    }
+    function fPhone(p) { return p ? '...'+p.slice(-4) : '?'; }
+
+    /* ======== MESSAGES ======== */
+    const msgEl=document.getElementById('msg-list');
+    const remEl=document.getElementById('rem-list');
+
+    function mkMsg(m) {
+      const isIn=m.direction==='in', cls=isIn?'in':'out';
+      const who=isIn?fPhone(m.phone):'Prism';
+      const d=document.createElement('div');
+      d.className='msg-row';
+      d.innerHTML=`
+        <div class="msg-av ${cls}">${isIn?'&#8599;':'&#8601;'}</div>
+        <div class="msg-inner">
+          <div class="msg-head">
+            <span class="msg-who">${who}</span>
+            <span class="msg-ts">${fTime(m.timestamp)}</span>
+            ${m.mode&&m.mode!=='chat'?`<span class="msg-tag">${m.mode}</span>`:''}
+          </div>
+          <div class="msg-body">${esc(m.content||'')}</div>
+        </div>`;
+      return d;
+    }
+    function renderMsgs(msgs) {
+      msgEl.innerHTML='';
+      if(!msgs.length){msgEl.innerHTML='<div class="empty">Waiting for messages...</div>';return;}
+      msgs.forEach(m=>msgEl.appendChild(mkMsg(m)));
+      msgEl.scrollTop=msgEl.scrollHeight;
+    }
+    function renderRems(rems) {
+      remEl.innerHTML='';
+      if(!rems.length){remEl.innerHTML='<div class="empty">None</div>';return;}
+      rems.forEach(r=>{
+        const d=document.createElement('div'); d.className='rem-item';
+        const when=r.type==='recurring'?fCron(r.cron):new Date(r.fireTime).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+        const aiTag=r.prompt?'<span class="rem-prompt-tag">AI</span>':'';
+        d.innerHTML=`
+          <div class="rem-dot ${r.type==='recurring'?'recurring':'once'}"></div>
+          <div style="flex:1;min-width:0">
+            <div class="rem-msg-text">${esc(r.message)}${aiTag}</div>
+            <div class="rem-when">${when}</div>
+          </div>
+          <button class="rem-x" onclick="cancelRem('${r.id}')">&times;</button>`;
+        remEl.appendChild(d);
+      });
+    }
+    async function cancelRem(id) {
+      await fetch('/api/reminders/'+id,{method:'DELETE'});
+      fetchRems();
+    }
+
+    async function fetchStats() {
+      try {
+        const s=await(await fetch('/api/stats')).json();
+        document.getElementById('s-up').textContent=fUp(s.uptime);
+        document.getElementById('s-msg').textContent=s.totalMessages;
+        document.getElementById('s-con').textContent=s.contacts;
+        document.getElementById('status-dot').style.background='var(--accent)';
+      } catch { document.getElementById('status-dot').style.background='var(--red)'; }
+    }
+    async function fetchMsgs() { try{renderMsgs(await(await fetch('/api/messages')).json())}catch{} }
+    async function fetchRems() { try{renderRems(await(await fetch('/api/reminders')).json())}catch{} }
+
+    /* ---- SSE ---- */
+    function connectSSE() {
+      const es=new EventSource('/api/events');
+      es.addEventListener('message',e=>{
+        const m=JSON.parse(e.data);
+        const empty=msgEl.querySelector('.empty'); if(empty) empty.remove();
+        msgEl.appendChild(mkMsg(m)); msgEl.scrollTop=msgEl.scrollHeight;
+        fetchStats();
+      });
+      es.addEventListener('reminders',e=>{renderRems(JSON.parse(e.data));fetchStats();});
+      es.addEventListener('contacts',()=>{fetchContacts();fetchStats();});
+      es.onerror=()=>{document.getElementById('status-dot').style.background='var(--red)';es.close();setTimeout(connectSSE,3000);};
+    }
+
+    /* ======== CONTACTS ======== */
+    const contactListEl=document.getElementById('contact-list');
+    let contactsData={};
+
+    async function fetchContacts() {
+      try {
+        contactsData=await(await fetch('/api/contacts')).json();
+        renderContacts();
+      } catch{}
+    }
+
+    function renderContacts() {
+      contactListEl.innerHTML='';
+      const entries=Object.entries(contactsData);
+      if(!entries.length){contactListEl.innerHTML='<div class="empty">No contacts added yet. Add one above to enable access control.<br>Without contacts, everyone can message Prism.</div>';return;}
+      entries.forEach(([phone,c])=>{
+        const d=document.createElement('div');
+        d.className='contact-card'+(c.blocked?' blocked':'');
+        const limitTxt=c.limit>0?`<span class="limit-tag">${c.usageToday||0}/${c.limit} today</span>`:'<span>unlimited</span>';
+        d.innerHTML=`
+          <div class="cc-info">
+            <div class="cc-name">${esc(c.name||'Unnamed')}</div>
+            <div class="cc-phone">${phone}</div>
+            <div class="cc-meta">
+              ${limitTxt}
+              ${c.blocked?'<span class="blocked-tag">blocked</span>':''}
+              <span>added ${new Date(c.added).toLocaleDateString()}</span>
+            </div>
+          </div>
+          <div class="cc-actions">
+            <button class="btn btn-ghost" onclick="editContact('${phone}')">Edit</button>
+            <button class="btn btn-ghost" onclick="toggleBlock('${phone}',${!c.blocked})">${c.blocked?'Unblock':'Block'}</button>
+            <button class="btn btn-danger" onclick="removeContact('${phone}')">Remove</button>
+          </div>`;
+        contactListEl.appendChild(d);
+      });
+    }
+
+    async function addContact() {
+      const phone=document.getElementById('f-phone').value.trim();
+      if(!phone) return;
+      await fetch('/api/contacts',{
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({
+          phone,
+          name: document.getElementById('f-name').value.trim(),
+          limit: document.getElementById('f-limit').value || 0,
+          limitMsg: document.getElementById('f-limitmsg').value.trim(),
+        })
+      });
+      document.getElementById('f-phone').value='';
+      document.getElementById('f-name').value='';
+      document.getElementById('f-limit').value='';
+      document.getElementById('f-limitmsg').value='';
+      fetchContacts();
+    }
+
+    async function removeContact(phone) {
+      if(!confirm('Remove '+phone+'?')) return;
+      await fetch('/api/contacts/'+encodeURIComponent(phone),{method:'DELETE'});
+      fetchContacts();
+    }
+
+    async function toggleBlock(phone, block) {
+      await fetch('/api/contacts/'+encodeURIComponent(phone),{
+        method:'PUT', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({blocked:block})
+      });
+      fetchContacts();
+    }
+
+    function editContact(phone) {
+      const c=contactsData[phone]; if(!c) return;
+      document.getElementById('ed-phone').value=phone;
+      document.getElementById('ed-name').value=c.name||'';
+      document.getElementById('ed-limit').value=c.limit||0;
+      document.getElementById('ed-limitmsg').value=c.limitMsg||'';
+      document.getElementById('edit-modal').classList.add('open');
+    }
+    function closeModal() { document.getElementById('edit-modal').classList.remove('open'); }
+    async function saveEdit() {
+      const phone=document.getElementById('ed-phone').value;
+      await fetch('/api/contacts/'+encodeURIComponent(phone),{
+        method:'PUT', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({
+          name: document.getElementById('ed-name').value.trim(),
+          limit: parseInt(document.getElementById('ed-limit').value)||0,
+          limitMsg: document.getElementById('ed-limitmsg').value.trim(),
+        })
+      });
+      closeModal();
+      fetchContacts();
+    }
+    document.getElementById('edit-modal').addEventListener('click',e=>{if(e.target===e.currentTarget)closeModal();});
+
+    /* ======== REMINDER CREATION ======== */
+    const rmScheduleEl=document.getElementById('rm-schedule');
+    rmScheduleEl.addEventListener('change',()=>{
+      document.getElementById('rm-custom-wrap').style.display=rmScheduleEl.value==='custom'?'block':'none';
+      document.getElementById('rm-once-wrap').style.display=rmScheduleEl.value==='once'?'block':'none';
+    });
+    function toggleAI(){
+      document.getElementById('rm-prompt-wrap').style.display=document.getElementById('rm-ai').checked?'block':'none';
+    }
+    function openRemModal(){document.getElementById('rem-modal').classList.add('open');}
+    function closeRemModal(){document.getElementById('rem-modal').classList.remove('open');}
+    document.getElementById('rem-modal').addEventListener('click',e=>{if(e.target===e.currentTarget)closeRemModal();});
+
+    async function createReminder(){
+      const phone=document.getElementById('rm-phone').value.trim();
+      const label=document.getElementById('rm-label').value.trim();
+      if(!phone||!label){alert('Phone and label are required');return;}
+
+      const schedVal=rmScheduleEl.value;
+      const isAI=document.getElementById('rm-ai').checked;
+      const prompt=isAI?document.getElementById('rm-prompt').value.trim():'';
+
+      const body={phone, message:label};
+      if(isAI&&prompt) body.prompt=prompt;
+
+      if(schedVal==='once'){
+        body.type='once';
+        body.delayMinutes=parseInt(document.getElementById('rm-delay').value)||1;
+      } else {
+        body.type='recurring';
+        body.cron=schedVal==='custom'?document.getElementById('rm-custom-cron').value.trim():schedVal;
+      }
+
+      const res=await fetch('/api/reminders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      const data=await res.json();
+      if(data.ok){
+        closeRemModal();
+        // Clear form
+        document.getElementById('rm-phone').value='';
+        document.getElementById('rm-label').value='';
+        document.getElementById('rm-prompt').value='';
+        document.getElementById('rm-ai').checked=false;
+        document.getElementById('rm-prompt-wrap').style.display='none';
+        fetchRems();
+      } else { alert(data.error||'Failed'); }
+    }
+
+    /* ======== MEMORY ======== */
+    const memContactsEl=document.getElementById('mem-contacts');
+    const memViewerEl=document.getElementById('mem-viewer');
+
+    async function fetchFacts() {
+      try {
+        const r = await (await fetch('/api/facts')).json();
+        document.getElementById('facts-textarea').value = r.facts || '';
+      } catch {}
+    }
+
+    async function saveFacts() {
+      const btn = document.getElementById('facts-save-btn');
+      const prev = btn.textContent;
+      btn.textContent = 'Saving...';
+      btn.disabled = true;
+      try {
+        await fetch('/api/facts', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ facts: document.getElementById('facts-textarea').value }),
+        });
+        btn.textContent = 'Saved ✓';
+        setTimeout(() => { btn.textContent = prev; btn.disabled = false; }, 1500);
+      } catch {
+        btn.textContent = 'Failed';
+        setTimeout(() => { btn.textContent = prev; btn.disabled = false; }, 1500);
+      }
+    }
+
+    async function fetchMemoryList() {
+      try {
+        const list=await(await fetch('/api/memory')).json();
+        memContactsEl.innerHTML='';
+        if(!list.length){memContactsEl.innerHTML='<div class="empty">No memory data yet. Memory builds as contacts chat with Prism.</div>';return;}
+        list.forEach(m=>{
+          const d=document.createElement('button');
+          d.className='mem-contact-btn';
+          d.innerHTML=`<span class="mcb-phone">${m.phone}</span><span class="mcb-stats">${m.factCount} facts · ${m.recentCount} recent</span>`;
+          d.onclick=()=>{
+            memContactsEl.querySelectorAll('.mem-contact-btn').forEach(b=>b.classList.remove('active'));
+            d.classList.add('active');
+            viewMemory(m.phone);
+          };
+          memContactsEl.appendChild(d);
+        });
+      } catch{}
+    }
+
+    function importanceColor(n) {
+      const colors = ['','#6b7280','#60a5fa','#00d4aa','#f59e0b','#f43f5e'];
+      return colors[Math.min(5, Math.max(1, n))];
+    }
+
+    async function viewMemory(phone) {
+      try {
+        const m=await(await fetch('/api/memory/'+encodeURIComponent(phone))).json();
+        let html=`
+          <div class="mem-viewer">
+            <div class="mem-viewer-header">
+              <h3>${phone}</h3>
+              <button class="btn btn-danger" onclick="clearMemory('${phone}')">Clear All</button>
+            </div>`;
+
+        // Group facts by category
+        const byCategory={};
+        (m.facts||[]).forEach(f=>{
+          const c=f.category||'general';
+          if(!byCategory[c])byCategory[c]=[];
+          byCategory[c].push(f);
+        });
+
+        if(Object.keys(byCategory).length){
+          html+=`<div class="mem-section-title">Facts (${m.facts.length})</div><div style="padding:0 12px 16px">`;
+          for(const [cat, items] of Object.entries(byCategory)) {
+            html+=`<div style="margin-bottom:14px">
+              <div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:var(--text3);margin-bottom:6px">${cat}</div>`;
+            items.forEach(f=>{
+              html+=`<div style="display:flex;align-items:flex-start;gap:8px;padding:6px 10px;border-radius:6px;margin-bottom:2px;background:var(--surface2)">
+                <div style="width:4px;height:4px;border-radius:50%;background:${importanceColor(f.importance)};margin-top:7px;flex-shrink:0"></div>
+                <div style="flex:1;font-size:13px;color:var(--text);line-height:1.4">${esc(f.fact)}</div>
+                <button onclick="deleteFact(${f.id},'${phone}')" style="opacity:0.5;background:none;border:none;color:var(--text3);cursor:pointer;font-size:13px;padding:0 4px" title="Delete">×</button>
+              </div>`;
+            });
+            html+=`</div>`;
+          }
+          html+=`</div>`;
+        } else {
+          html+=`<div class="empty">No facts extracted yet. Memory builds as you chat.</div>`;
+        }
+
+        if(m.recent && m.recent.length) {
+          html+=`<div class="mem-section-title">Recent Messages (${m.recent.length})</div><div class="mem-recent">`;
+          m.recent.forEach(r=>{
+            html+=`<div class="mem-msg ${r.role}"><div class="mem-msg-role">${r.role}</div>${esc(r.content)}</div>`;
+          });
+          html+=`</div>`;
+        }
+        html+=`</div>`;
+        memViewerEl.innerHTML=html;
+      } catch{}
+    }
+
+    async function deleteFact(id, phone) {
+      await fetch('/api/facts/'+id, { method: 'DELETE' });
+      viewMemory(phone);
+      fetchMemoryList();
+    }
+
+    async function clearMemory(phone) {
+      if(!confirm('Clear all memory for '+phone+'?')) return;
+      await fetch('/api/memory/'+encodeURIComponent(phone),{method:'DELETE'});
+      fetchMemoryList();
+      memViewerEl.innerHTML='<div class="empty">Memory cleared.</div>';
+    }
+
+    /* ======== MODES ======== */
+    const ALL_MODES = ['default','sassy','ragebait','hype','deadpan','roast','genz','formal','pirate','shakespearean'];
+    async function loadModes() {
+      const res = await fetch('/api/mode');
+      const d = res.ok ? await res.json() : { mode: 'default' };
+      const grid = document.getElementById('modes-grid');
+      grid.innerHTML = ALL_MODES.map(m => `
+        <button class="btn ${m === d.mode ? 'btn-accent' : 'btn-ghost'}" onclick="setActiveMode('${m}')" style="padding:14px 8px;text-transform:capitalize">${m}${m === d.mode ? ' ✓' : ''}</button>
+      `).join('');
+    }
+    async function setActiveMode(m) {
+      await fetch('/api/mode', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: m }) });
+      loadModes();
+    }
+
+    /* ======== SKILLS ======== */
+    async function loadSkills() {
+      const r = await fetch('/api/skills');
+      const list = r.ok ? await r.json() : [];
+      const el = document.getElementById('skills-list');
+      if (list.length === 0) { el.innerHTML = '<div class="empty">No skills yet. Click "+ New Skill" or just tell Prism in chat.</div>'; return; }
+      el.innerHTML = list.map(s => `
+        <div style="padding:14px;background:var(--surface);border:1px solid var(--border);border-radius:10px;display:flex;align-items:flex-start;gap:12px">
+          <div style="flex:1">
+            <div style="font-weight:600;font-size:14px">${esc(s.name)} ${s.active ? '<span style="color:var(--accent);font-size:11px">● ACTIVE</span>' : '<span style="color:var(--text3);font-size:11px">○ off</span>'}</div>
+            <div style="color:var(--text2);font-size:12px;margin-top:6px;line-height:1.4">${esc(s.instructions)}</div>
+          </div>
+          <button class="btn btn-ghost" onclick="toggleSkill('${esc(s.name)}', ${!s.active})">${s.active ? 'Disable' : 'Enable'}</button>
+          <button class="btn btn-danger" onclick="deleteSkillUI('${esc(s.name)}')">×</button>
+        </div>
+      `).join('');
+    }
+    async function toggleSkill(name, active) {
+      await fetch('/api/skills/' + encodeURIComponent(name), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ active }) });
+      loadSkills();
+    }
+    async function deleteSkillUI(name) {
+      if (!confirm('Delete skill "' + name + '"?')) return;
+      await fetch('/api/skills/' + encodeURIComponent(name), { method: 'DELETE' });
+      loadSkills();
+    }
+    function openSkillModal() { document.getElementById('skill-modal').classList.add('open'); }
+    function closeSkillModal() { document.getElementById('skill-modal').classList.remove('open'); }
+    async function createSkillForm() {
+      const name = document.getElementById('sk-name').value.trim();
+      const instructions = document.getElementById('sk-instr').value.trim();
+      if (!name || !instructions) return alert('Need both name and instructions');
+      await fetch('/api/skills', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, instructions, active: true }) });
+      document.getElementById('sk-name').value = '';
+      document.getElementById('sk-instr').value = '';
+      closeSkillModal();
+      loadSkills();
+    }
+
+    /* ======== PODCASTS ======== */
+    async function loadPodcasts(q = '') {
+      const r = await fetch('/api/podcasts' + (q ? '?q=' + encodeURIComponent(q) : ''));
+      const pods = r.ok ? await r.json() : [];
+      const el = document.getElementById('pod-list');
+      if (pods.length === 0) { el.innerHTML = '<div class="empty">No podcasts found.</div>'; return; }
+      el.innerHTML = pods.map(p => `
+        <div style="padding:14px;background:var(--surface);border:1px solid var(--border);border-radius:10px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+            <div style="font-weight:600;font-size:14px">${esc(p.name)}</div>
+            <span style="font-size:10px;color:var(--accent);text-transform:uppercase">${esc(p.category)}</span>
+          </div>
+          <div style="color:var(--text3);font-size:11px;margin-bottom:6px">${esc(p.publisher || '')}</div>
+          <div style="color:var(--text2);font-size:12px;line-height:1.4;margin-bottom:10px">${esc(p.description || '')}</div>
+          <a href="${esc(p.spotify_url)}" target="_blank" class="btn btn-accent" style="font-size:11px;padding:6px 10px;text-decoration:none">Open in Spotify →</a>
+        </div>
+      `).join('');
+    }
+    document.getElementById('pod-search').addEventListener('input', e => loadPodcasts(e.target.value));
+
+    /* ======== CALENDAR ======== */
+    async function loadCalendar() {
+      const r = await fetch('/api/calendar');
+      const events = r.ok ? await r.json() : [];
+      const el = document.getElementById('cal-list');
+      if (events.length === 0) { el.innerHTML = '<div class="empty">No upcoming events. Click "+ Add Event" or just tell Prism.</div>'; return; }
+      el.innerHTML = events.map(e => {
+        const d = new Date(e.start_at);
+        const when = d.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+        return `
+          <div style="padding:14px;background:var(--surface);border:1px solid var(--border);border-radius:10px;display:flex;align-items:center;gap:14px">
+            <div style="font-family:var(--mono);font-size:13px;color:var(--accent);min-width:140px">${when}</div>
+            <div style="flex:1">
+              <div style="font-weight:600;font-size:14px">${esc(e.title)}</div>
+              ${e.location ? `<div style="font-size:11px;color:var(--text3);margin-top:2px">📍 ${esc(e.location)}</div>` : ''}
+              ${e.notes ? `<div style="font-size:12px;color:var(--text2);margin-top:4px">${esc(e.notes)}</div>` : ''}
+            </div>
+            <span style="font-size:10px;color:var(--text3)">${e.notify_minutes}min before</span>
+            <button class="btn btn-danger" onclick="delEvent(${e.id})">×</button>
+          </div>
+        `;
+      }).join('');
+    }
+    function openEventModal() { document.getElementById('event-modal').classList.add('open'); }
+    function closeEventModal() { document.getElementById('event-modal').classList.remove('open'); }
+    async function createEventForm() {
+      const title = document.getElementById('ev-title').value.trim();
+      const startLocal = document.getElementById('ev-start').value;
+      if (!title || !startLocal) return alert('Need title and start time');
+      const start_at = new Date(startLocal).toISOString();
+      // Resolve owner phone from server config
+      const cfg = await (await fetch('/api/owner')).json().catch(() => ({}));
+      await fetch('/api/calendar', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: cfg.phone || '', title, start_at,
+          location: document.getElementById('ev-loc').value.trim() || null,
+          notes: document.getElementById('ev-notes').value.trim() || null,
+          notify_minutes: parseInt(document.getElementById('ev-notify').value) || 15,
+        }),
+      });
+      ['ev-title','ev-start','ev-loc','ev-notes'].forEach(i => document.getElementById(i).value = '');
+      closeEventModal();
+      loadCalendar();
+    }
+    async function delEvent(id) {
+      if (!confirm('Delete event?')) return;
+      await fetch('/api/calendar/' + id, { method: 'DELETE' });
+      loadCalendar();
+    }
+
+    /* ======== SPOTIFY ======== */
+    async function loadSpotify() {
+      // Now playing
+      try {
+        const r = await fetch('/spotify/playing');
+        const p = await r.json();
+        const el = document.getElementById('sp-now-content');
+        if (p.error) el.innerHTML = `<span style="color:var(--text3)">${esc(p.error)}</span>`;
+        else if (!p.item || p.playing === false) el.innerHTML = '<span style="color:var(--text3)">Nothing playing</span>';
+        else {
+          const t = p.item;
+          el.innerHTML = `<div style="font-weight:600;font-size:15px">${esc(t.name)}</div>
+            <div style="color:var(--text2);font-size:12px;margin-top:2px">${esc((t.artists || []).map(a => a.name).join(', '))} · ${esc(t.album?.name || '')}</div>`;
+        }
+      } catch (e) { document.getElementById('sp-now-content').innerHTML = `<span style="color:var(--red)">Error: ${esc(e.message)}</span>`; }
+
+      // Top tracks
+      try {
+        const r = await fetch('/spotify/top/tracks?limit=10');
+        const d = await r.json();
+        const el = document.getElementById('sp-top-tracks');
+        const items = d.items || [];
+        el.innerHTML = items.length ? items.map((t, i) => `
+          <div style="display:flex;gap:10px;padding:6px 10px;border-radius:6px;background:var(--surface2)">
+            <div style="color:var(--text3);font-size:11px;width:18px">${i+1}.</div>
+            <div style="flex:1"><div style="font-size:13px">${esc(t.name)}</div>
+            <div style="font-size:11px;color:var(--text3)">${esc((t.artists||[]).map(a=>a.name).join(', '))}</div></div>
+          </div>`).join('') : '<div class="empty">No data yet.</div>';
+      } catch {}
+
+      // Top artists
+      try {
+        const r = await fetch('/spotify/top/artists?limit=10');
+        const d = await r.json();
+        const el = document.getElementById('sp-top-artists');
+        const items = d.items || [];
+        el.innerHTML = items.length ? items.map((a, i) => `
+          <div style="display:flex;gap:10px;padding:6px 10px;border-radius:6px;background:var(--surface2)">
+            <div style="color:var(--text3);font-size:11px;width:18px">${i+1}.</div>
+            <div style="flex:1;font-size:13px">${esc(a.name)}</div>
+            <div style="font-size:11px;color:var(--text3)">${(a.genres||[]).slice(0,2).join(', ')}</div>
+          </div>`).join('') : '<div class="empty">No data.</div>';
+      } catch {}
+
+      // Recent
+      try {
+        const r = await fetch('/spotify/recent?limit=10');
+        const d = await r.json();
+        const el = document.getElementById('sp-recent');
+        const items = d.items || [];
+        el.innerHTML = items.length ? items.map(i => {
+          const t = i.track || {};
+          return `<div style="display:flex;gap:10px;padding:6px 10px;border-radius:6px;background:var(--surface2)">
+            <div style="flex:1"><div style="font-size:13px">${esc(t.name||'?')}</div>
+            <div style="font-size:11px;color:var(--text3)">${esc((t.artists||[]).map(a=>a.name).join(', '))}</div></div>
+            <div style="font-size:10px;color:var(--text3)">${new Date(i.played_at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</div>
+          </div>`;
+        }).join('') : '<div class="empty">No recent plays.</div>';
+      } catch {}
+    }
+    async function spControl(action) {
+      const map = { play: 'play', pause: 'pause', next: 'next', prev: 'prev' };
+      await fetch('/spotify/' + map[action], { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      setTimeout(loadSpotify, 800);
+    }
+
+    /* ======== CONNECTIONS ======== */
+    async function loadConnections() {
+      const r = await fetch('/api/connections');
+      const conns = r.ok ? await r.json() : [];
+      const el = document.getElementById('conn-list');
+      el.innerHTML = conns.map(c => {
+        const dot = c.status === 'connected' ? '🟢' : c.status === 'expired' ? '🟡' : '⚪️';
+        const color = c.status === 'connected' ? 'var(--accent)' : c.status === 'expired' ? 'var(--amber)' : 'var(--text3)';
+        return `
+        <div style="padding:14px;background:var(--surface);border:1px solid var(--border);border-radius:10px;display:flex;align-items:center;gap:14px">
+          <div style="font-size:18px">${dot}</div>
+          <div style="flex:1">
+            <div style="font-weight:600;font-size:14px;text-transform:capitalize">${esc(c.name)}</div>
+            <div style="font-size:11px;color:var(--text3);margin-top:2px">${esc(c.details || '')}</div>
+          </div>
+          <div style="font-size:10px;color:${color};font-weight:600;text-transform:uppercase">${esc(c.type)}</div>
+          <div style="font-size:10px;color:${color};font-weight:600;text-transform:uppercase">${esc(c.status)}</div>
+        </div>`;
+      }).join('');
+    }
+
+    /* ======== GOALS ======== */
+    async function loadGoals() {
+      const r = await fetch('/api/goals');
+      const goals = r.ok ? await r.json() : [];
+      const el = document.getElementById('goals-list');
+      if (goals.length === 0) { el.innerHTML = '<div class="empty">No active goals. Click "+ New Goal" or just tell Prism in chat: "set a goal to ship X by [date]".</div>'; return; }
+      el.innerHTML = goals.map(g => {
+        let badge = '';
+        let badgeColor = 'var(--text3)';
+        if (g.deadline) {
+          const days = Math.floor((new Date(g.deadline).getTime() - Date.now()) / 86400000);
+          if (days < 0) { badge = `OVERDUE ${Math.abs(days)}d`; badgeColor = 'var(--red)'; }
+          else if (days === 0) { badge = 'TODAY'; badgeColor = 'var(--red)'; }
+          else if (days <= 3) { badge = `${days}d left`; badgeColor = 'var(--amber)'; }
+          else if (days <= 7) { badge = `${days}d left`; badgeColor = 'var(--accent)'; }
+          else { badge = `${days}d`; badgeColor = 'var(--text3)'; }
+        } else {
+          badge = 'open-ended';
+        }
+        const lastUpdate = (g.updates || []).slice(-1)[0];
+        const updateAgo = lastUpdate ? Math.floor((Date.now() - new Date(lastUpdate.ts).getTime()) / 86400000) + 'd ago' : 'no updates';
+        return `
+        <div style="padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:10px">
+          <div style="display:flex;align-items:flex-start;gap:12px">
+            <div style="flex:1">
+              <div style="font-size:14px;font-weight:600">${esc(g.name)}</div>
+              ${g.description ? `<div style="font-size:12px;color:var(--text2);margin-top:4px;line-height:1.4">${esc(g.description)}</div>` : ''}
+              <div style="font-size:11px;color:var(--text3);margin-top:6px">
+                ${g.deadline ? new Date(g.deadline).toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'}) : '—'}
+                · ${updateAgo}
+                ${lastUpdate ? ` · "${esc(lastUpdate.content.substring(0, 60))}"` : ''}
+              </div>
+            </div>
+            <div style="font-size:10px;font-weight:700;color:${badgeColor};white-space:nowrap;text-transform:uppercase">${badge}</div>
+          </div>
+          <div style="display:flex;gap:6px;margin-top:10px">
+            <button class="btn btn-ghost" onclick="goalUpdate(${g.id})" style="font-size:11px;padding:6px 10px">Log update</button>
+            <button class="btn btn-accent" onclick="goalStatus(${g.id},'done')" style="font-size:11px;padding:6px 10px">Done ✓</button>
+            <button class="btn btn-ghost" onclick="goalStatus(${g.id},'abandoned')" style="font-size:11px;padding:6px 10px">Drop</button>
+            <button class="btn btn-danger" onclick="goalDelete(${g.id})" style="font-size:11px;padding:6px 10px;margin-left:auto">×</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+    function openGoalModal() { document.getElementById('goal-modal').classList.add('open'); }
+    function closeGoalModal() { document.getElementById('goal-modal').classList.remove('open'); }
+    async function createGoalForm() {
+      const name = document.getElementById('g-name').value.trim();
+      if (!name) return alert('Need a name');
+      const description = document.getElementById('g-desc').value.trim();
+      const dl = document.getElementById('g-deadline').value;
+      const deadline = dl ? new Date(dl).toISOString() : null;
+      await fetch('/api/goals', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, description, deadline }) });
+      ['g-name','g-desc','g-deadline'].forEach(i => document.getElementById(i).value = '');
+      closeGoalModal();
+      loadGoals();
+    }
+    async function goalStatus(id, status) {
+      if (status === 'abandoned' && !confirm('Drop this goal?')) return;
+      await fetch('/api/goals/' + id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+      loadGoals();
+    }
+    async function goalUpdate(id) {
+      const note = prompt('Quick status update:');
+      if (!note) return;
+      await fetch('/api/goals/' + id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ update_note: note }) });
+      loadGoals();
+    }
+    async function goalDelete(id) {
+      if (!confirm('Permanently delete?')) return;
+      await fetch('/api/goals/' + id, { method: 'DELETE' });
+      loadGoals();
+    }
+
+    /* ---- INIT ---- */
+    fetchStats(); fetchMsgs(); fetchRems(); connectSSE();
+    setInterval(fetchStats,30000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+package-lock.json
+
+# Secrets — NEVER commit
+.env
+.env.local
+.env.*.local
+.mcp.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+ngrok.log
+prism.log
+prism-error.log
+server.log
+gen.log
+
+# Runtime / generated
+tmp/
+*.pid
+
+# Local state — contains private user data (messages, contacts, tokens)
+data/
+memory/
+
+# Build artifacts / unrelated to the app
+yt_video/
+loom-teaser.html
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*~

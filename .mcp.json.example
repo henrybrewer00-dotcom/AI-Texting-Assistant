@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "composio": {
+      "type": "http",
+      "url": "https://backend.composio.dev/v3/mcp/YOUR_MCP_SERVER_ID/mcp?user_id=YOUR_COMPOSIO_USER_ID",
+      "headers": {
+        "x-api-key": "YOUR_COMPOSIO_API_KEY"
+      }
+    },
+    "spotify": {
+      "type": "http",
+      "url": "https://backend.composio.dev/v3/mcp/YOUR_SPOTIFY_MCP_SERVER_ID/mcp?user_id=default",
+      "headers": {
+        "x-api-key": "YOUR_COMPOSIO_API_KEY"
+      }
+    }
+  }
+}

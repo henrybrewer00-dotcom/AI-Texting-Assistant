@@ -1,0 +1,22 @@
+{
+  "name": "prism-imessage",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "node --test test/"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "@anthropic-ai/claude-code": "^2.1.105",
+    "@anthropic-ai/sdk": "^0.88.0",
+    "@composio/core": "^0.8.1",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "node-cron": "^4.2.1",
+    "sendblue": "^3.7.0"
+  }
+}
